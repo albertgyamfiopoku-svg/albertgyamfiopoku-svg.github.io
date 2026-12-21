@@ -1,0 +1,1390 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b2a25">
+<meta name="color-scheme" content="dark">
+<title>SKIIDO</title>
+<meta name="description" content="SKIIDO is a card game for two to four players. Build each suit outward from the sevens and be first to empty your hand. Play against computers or send a link to friends.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SKIIDO">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=DM+Sans:wght@400;500;700&family=DM+Mono:wght@500&display=swap">
+<style>
+:root {
+  /* Layout: one centred column. Mode tabs on top. Computer or online opponents, then the four suit rows (the key cards, stacked vertically), then your hand. */
+  --felt: #103a33;
+  --felt-deep: #0b2a25;
+  --rail: #1f5a4d;
+  --paper: #f4f0e6;
+  --ink: #1c2321;
+  --suit-red: #b3302b;
+  --red-felt: #ff8a73;
+  --gold: #e7bb52;
+  --mute: #9dbfb4;
+  --text: #eef4f0;
+  --warn: #ffa58f;
+  --mint: #7fe0c3;
+  --font-display: 'Bricolage Grotesque', system-ui, sans-serif;
+  --font-body: 'DM Sans', system-ui, sans-serif;
+  --font-num: 'DM Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+/* Phones: no double-tap zoom or grey tap flash on controls, and no text selection when pressing cards. */
+button, .opt, .check, summary { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.card, .tab, .btn, .slot { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+button { -webkit-appearance: none; appearance: none; }
+body {
+  background: var(--felt-deep);
+  color: var(--text);
+  font: 400 15px/1.45 var(--font-body);
+  padding-block: 20px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 720px; margin-inline: auto; display: grid; gap: 14px; }
+.stack { display: grid; gap: 14px; min-width: 0; }
+h1, h2 { font-family: var(--font-display); margin: 0; text-wrap: balance; letter-spacing: -0.01em; }
+h1 { font-size: 30px; line-height: 1.1; }
+h2 { font-size: 22px; }
+h3 { font: 700 12px var(--font-body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--mute); margin: 0; }
+.top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.meta { font: 500 12px var(--font-num); color: var(--mute); letter-spacing: 0.04em; text-transform: uppercase; }
+.panel { background: var(--felt); border: 1px solid var(--rail); border-radius: 12px; padding: 14px; min-width: 0; }
+.section { display: grid; gap: 12px; }
+.red { color: var(--red-felt); }
+.sub { color: var(--mute); font-size: 12px; }
+.num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+
+/* tabs */
+.tabs { display: flex; gap: 8px; }
+.tab { flex: 1; font: 700 14px var(--font-body); padding: 10px 12px; border-radius: 10px; border: 1px solid var(--rail); background: var(--felt-deep); color: var(--mute); cursor: pointer; }
+.tab[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
+.badge { display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--gold); color: var(--ink); font: 500 12px/18px var(--font-num); text-align: center; margin-left: 4px; }
+
+/* forms */
+.setup { display: grid; gap: 18px; }
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+legend { font: 700 12px var(--font-body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--mute); padding: 0; margin-bottom: 8px; }
+.seg { display: flex; flex-wrap: wrap; gap: 8px; }
+.opt { position: relative; }
+.opt input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.opt span { display: block; padding: 10px 14px; border: 1px solid var(--rail); border-radius: 10px; background: var(--felt-deep); font-weight: 500; }
+.opt input:checked + span { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); color: var(--gold); }
+.opt:has(input:focus-visible) span { outline: 2px solid var(--gold); outline-offset: 2px; }
+.check { display: flex; gap: 10px; align-items: center; cursor: pointer; }
+.check input { width: 18px; height: 18px; accent-color: var(--gold); margin: 0; flex: none; }
+.hint { margin: 8px 0 0; color: var(--mute); font-size: 13px; }
+.field { display: grid; gap: 6px; }
+.field label { font: 700 12px var(--font-body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--mute); }
+input[type="text"] { -webkit-appearance: none; appearance: none; width: 100%; font: 500 16px var(--font-body); color: var(--text); background: var(--felt-deep); border: 1px solid var(--rail); border-radius: 10px; padding: 10px 12px; }
+.err { color: var(--warn); font-size: 14px; margin: 0; }
+
+.btn { font: 700 15px var(--font-body); border-radius: 10px; padding: 11px 18px; border: 1px solid var(--rail); background: var(--felt-deep); color: var(--text); cursor: pointer; }
+.btn.primary { background: var(--gold); border-color: var(--gold); color: var(--ink); }
+.btn.warn { border-color: var(--warn); color: var(--warn); }
+.btn { min-height: 44px; }
+.btn.small { padding: 8px 14px; font-size: 14px; border-radius: 8px; min-height: 44px; }
+.tab { min-height: 44px; }
+.check { min-height: 32px; }
+.check input { width: 22px; height: 22px; }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; }
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.notice-panel { border: 1px dashed var(--warn); border-radius: 10px; padding: 10px 12px; color: var(--warn); }
+
+/* lobby lists */
+.list { display: grid; gap: 8px; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border: 1px solid var(--rail); border-radius: 10px; background: var(--felt-deep); min-width: 0; }
+.row .who { min-width: 0; display: flex; align-items: center; gap: 8px; }
+.row .txt { min-width: 0; }
+.pname { font-weight: 700; overflow-wrap: anywhere; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--rail); flex: none; }
+.dot.on { background: var(--mint); }
+.tag { font: 500 11px var(--font-num); letter-spacing: 0.04em; text-transform: uppercase; color: var(--gold); margin-left: 6px; }
+.acct-head { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; justify-content: space-between; }
+.opts { display: grid; gap: 6px; font-size: 14px; }
+.linkbox { display: flex; gap: 8px; }
+.linkbox input { flex: 1; min-width: 0; font: 500 12px var(--font-num); }
+.empty { color: var(--mute); font-size: 14px; margin: 0; }
+
+/* opponents */
+.opps { display: flex; flex-wrap: wrap; gap: 8px; }
+.opp { flex: 1 1 150px; min-width: 0; border: 1px solid var(--rail); border-radius: 10px; padding: 8px 10px; background: var(--felt); }
+.opp.turn { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
+.opp-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.opp-name { font-weight: 700; overflow-wrap: anywhere; }
+.opp-sub { font-size: 12px; color: var(--mute); min-height: 18px; }
+.pen { color: var(--warn); }
+
+/* board */
+.board { display: grid; gap: 8px; }
+.suit { background: var(--felt); border: 1px solid var(--rail); border-radius: 10px; padding: 8px 10px 10px; display: grid; gap: 6px; }
+.suit-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.sname { font-weight: 700; }
+.sname .sym { font-size: 18px; margin-right: 6px; }
+.need { font: 500 12px var(--font-num); color: var(--mute); }
+.track { display: grid; grid-template-columns: repeat(13, minmax(0, 1fr)); gap: 2px; }
+.slot { aspect-ratio: 5 / 7; border-radius: 4px; border: 1px dashed var(--rail); display: grid; place-items: center; font: 500 clamp(9px, 2.7vw, 13px) var(--font-num); color: var(--mute); }
+.slot.on { background: var(--paper); border: 1px solid var(--paper); color: var(--ink); }
+.slot.on.redsuit { color: var(--suit-red); }
+.slot.on.key { box-shadow: 0 0 0 2px var(--gold); }
+.slot.next { border: 1.5px solid var(--gold); color: var(--gold); }
+.slot.fresh { animation: pop 0.24s ease-out; }
+@keyframes pop { from { transform: scale(0.6); } to { transform: scale(1); } }
+
+/* status + hand */
+.status { font-weight: 500; min-height: 44px; display: grid; gap: 2px; align-content: center; }
+.notice { color: var(--warn); font-size: 14px; }
+.me { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; margin-bottom: 10px; }
+.me strong { font-family: var(--font-display); font-size: 18px; overflow-wrap: anywhere; }
+.me .stat { font-size: 13px; color: var(--mute); }
+.hand { display: flex; flex-wrap: wrap; gap: 8px 12px; }
+.group { display: flex; gap: 4px; }
+.card { width: clamp(44px, 12.5vw, 62px); aspect-ratio: 5 / 7; border-radius: 7px; border: 0; background: var(--paper); color: var(--ink); display: grid; grid-template-rows: auto 1fr; justify-items: start; padding: 4px 5px; font-family: var(--font-num); cursor: pointer; transition: transform 0.12s ease; }
+.card .r { font-weight: 500; font-size: clamp(13px, 3.6vw, 17px); line-height: 1; }
+.card .s { align-self: end; justify-self: end; font-size: clamp(18px, 5.2vw, 26px); line-height: 1; }
+.card.redsuit { color: var(--suit-red); }
+.card.ok { transform: translateY(-6px); box-shadow: 0 0 0 2px var(--gold); }
+@media (hover: hover) { .card.ok:hover { transform: translateY(-9px); } }
+.card.no { opacity: 0.42; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+
+/* timer + hint */
+.timer { display: flex; align-items: center; gap: 10px; }
+.timer-bar { flex: 1; height: 6px; border-radius: 3px; background: var(--felt); overflow: hidden; }
+.timer-fill { height: 100%; width: 100%; background: var(--gold); transition: width 0.25s linear; }
+.timer-text { font: 500 14px var(--font-num); min-width: 3.4ch; text-align: right; color: var(--text); }
+.timer.low .timer-fill { background: var(--warn); }
+.timer.low .timer-text { color: var(--warn); }
+.timer.idle .timer-text { color: var(--mute); }
+.hintbox { display: block; border: 1px dashed var(--mint); border-radius: 10px; padding: 8px 10px; color: var(--mint); font-size: 14px; font-weight: 400; margin-top: 4px; }
+.card.hint { transform: translateY(-9px); opacity: 1; box-shadow: 0 0 0 2px var(--gold), 0 0 0 5px var(--mint); }
+
+/* results */
+.results { display: grid; gap: 12px; }
+.tablewrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th { font: 700 11px var(--font-body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--mute); text-align: left; padding: 6px; }
+td { padding: 9px 6px; border-top: 1px solid var(--rail); vertical-align: top; }
+th.n, td.n { text-align: right; }
+td.place { font: 500 18px var(--font-num); width: 36px; }
+tr.first td.place { color: var(--gold); }
+.left { font-size: 12px; color: var(--mute); margin-top: 2px; }
+
+details { background: var(--felt); border: 1px solid var(--rail); border-radius: 12px; padding: 12px 14px; }
+summary { cursor: pointer; font-weight: 700; }
+details ul { margin: 10px 0 0; padding-left: 18px; display: grid; gap: 8px; color: var(--text); }
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}
+</style>
+<style>
+html { background: #0b2a25; }
+body { margin: 0; padding-top: max(20px, env(safe-area-inset-top, 0px)); padding-bottom: max(48px, env(safe-area-inset-bottom, 0px)); }
+.dot { display: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>SKIIDO</h1>
+    <span class="meta">52 cards · 2 to 4 players</span>
+  </header>
+  <main id="app"></main>
+  <details>
+    <summary>How it works</summary>
+    <ul>
+      <li>The 7s are the key cards. Each suit grows outward from its 7, one card at a time. After the 7♦ you can play the 8♦ or the 6♦, then the 9♦ or the 5♦, up to the king and down to the ace.</li>
+      <li>On your turn, play one card that fits at either end of a suit. If none fits, call go ahead and the next player continues.</li>
+      <li>Calling go ahead while you still hold a card that fits is a penalty. It adds 1 point to your balance.</li>
+      <li>In the 7♦ start, any other 7 opens its suit as soon as someone plays it.</li>
+      <li>The turn timer gives you 40 seconds each turn. If time runs out, go ahead is called for you, and it counts as a penalty if a card fit. You can switch the timer off.</li>
+      <li>Against computers you choose how strong they are. Beginner plays any card that fits, Professional thinks ahead a little but still slips up, and Expert tests every card on many practice games before it plays.</li>
+      <li>The training wheel gives a hint on request: the card it would play and why, or a reminder to call go ahead when nothing fits.</li>
+      <li>The first player to empty their hand wins. Everyone else is ranked by points. Each card left in hand counts its number: ace 1, jack 11, queen 12, king 13. Penalties are added on top. Fewer points ranks higher.</li>
+      <li>Online, create a player account, then call for a game or send the invite link to a friend. Your account lives in this browser, so use the same browser and phone each time. Hands are stored online where the players at your table can read them, so SKIIDO suits friends rather than tournaments.</li>
+    </ul>
+  </details>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script src="online.js"></script>
+<script>
+/* ================= engine ================= */
+const SUITS = [
+  { sym: '♥', name: 'Hearts', red: true },
+  { sym: '♦', name: 'Diamonds', red: true },
+  { sym: '♣', name: 'Clubs', red: false },
+  { sym: '♠', name: 'Spades', red: false }
+];
+const DIAMONDS = 1;
+const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+const NAMES = ['You', 'Ama', 'Kofi', 'Esi'];
+const TURN_MS = 40000;
+const AWAY_MS = 180000;
+const GRACE_MS = 2500;
+const ARTIFACT_URL = location.origin + location.pathname;
+let gid = 0;
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function label(r) { return RANKS[r - 1]; }
+function cardText(c) { return label(c.r) + SUITS[c.s].sym; }
+function handPoints(h) { return h.reduce((a, c) => a + c.r, 0); }
+function shuffle(a) {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+function sortHand(h) { h.sort((a, b) => a.s - b.s || a.r - b.r); }
+
+/* The shared part of a game: this is what gets stored for online tables. */
+function dealGame(names, start) {
+  const n = names.length;
+  const board = [null, null, null, null];
+  const deck = [];
+  for (let s = 0; s < 4; s++) {
+    for (let r = 1; r <= 13; r++) {
+      const isKey = r === 7 && (start === 'all' || s === DIAMONDS);
+      if (isKey) board[s] = { lo: 7, hi: 7 };
+      else deck.push({ s, r });
+    }
+  }
+  shuffle(deck);
+  const hands = Array.from({ length: n }, () => []);
+  deck.forEach((c, i) => hands[i % n].push(c));
+  hands.forEach(sortHand);
+  return {
+    id: ++gid, n, start, names: names.slice(), board, hands,
+    pen: Array(n).fill(0), last: Array(n).fill(''),
+    turn: Math.floor(Math.random() * n),
+    over: false, winner: null, results: null, fresh: null,
+    rev: 0, limit: TURN_MS, hard: true
+  };
+}
+
+function makeLocal(n, start, assist, hints, timer, level) {
+  const g = dealGame(NAMES.slice(0, n), start);
+  Object.assign(g, { mode: 'local', me: 0, level: level || 'pro', assist, hints, hard: !!timer, limit: TURN_MS, hint: null, hintsUsed: 0, notice: '', _t0: Date.now() });
+  return g;
+}
+
+const PERSIST = ['id', 'n', 'start', 'names', 'players', 'board', 'hands', 'pen', 'last', 'turn', 'over', 'winner', 'results', 'fresh', 'rev', 'limit', 'hard'];
+function persist(g) {
+  const o = {};
+  for (const k of PERSIST) if (g[k] !== undefined) o[k] = g[k];
+  return JSON.parse(JSON.stringify(o));
+}
+function canon(v) {
+  if (Array.isArray(v)) return '[' + v.map(canon).join(',') + ']';
+  if (v && typeof v === 'object') return '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}';
+  return JSON.stringify(v);
+}
+
+function canPlay(board, c) {
+  const b = board[c.s];
+  return b ? (c.r === b.lo - 1 || c.r === b.hi + 1) : c.r === 7;
+}
+function legalMoves(g, p) { return g.hands[p].filter(c => canPlay(g.board, c)); }
+
+function applyPlay(g, p, c) {
+  const h = g.hands[p];
+  const i = h.findIndex(x => x.s === c.s && x.r === c.r);
+  h.splice(i, 1);
+  const b = g.board[c.s];
+  if (!b) g.board[c.s] = { lo: 7, hi: 7 };
+  else if (c.r < b.lo) b.lo = c.r;
+  else b.hi = c.r;
+  g.fresh = { s: c.s, r: c.r };
+  g.last[p] = 'Played ' + cardText(c);
+  if (h.length === 0) finish(g, p);
+}
+
+/* Returns true when a penalty point was added. */
+function applyPass(g, p, penalize, text) {
+  if (penalize === undefined) penalize = true;
+  const had = legalMoves(g, p).length > 0;
+  const hit = had && penalize;
+  if (hit) { g.pen[p] += 1; g.last[p] = (text || 'Go ahead') + ' (penalty)'; }
+  else g.last[p] = text || 'Go ahead';
+  return hit;
+}
+
+function finish(g, p) {
+  g.over = true;
+  g.winner = p;
+  const rows = g.hands.map((h, i) => ({
+    i, cards: h.slice(), hand: handPoints(h), pen: g.pen[i], total: handPoints(h) + g.pen[i]
+  }));
+  const rest = rows.filter(r => r.i !== p)
+    .sort((a, b) => a.total - b.total || a.cards.length - b.cards.length || a.i - b.i);
+  g.results = [rows[p], ...rest];
+}
+
+function advance(g) {
+  g.turn = (g.turn + 1) % g.n;
+  g.hint = null;
+  g._t0 = Date.now();
+  if (g.turn === g.me) g.notice = '';
+}
+
+/* Scores every legal card. Noise is 0 for hints and a little for computer players.
+   Good plays dump high cards, keep a run of your own in the same suit, and give the others little. */
+function chooseMove(g, p, moves, noise) {
+  const hand = g.hands[p];
+  const has = (s, r) => hand.some(c => c.s === s && c.r === r);
+  const run = (s, from, dir) => {
+    let n = 0;
+    for (let r = from; r >= 1 && r <= 13 && has(s, r); r += dir) n++;
+    return n;
+  };
+  let best = null;
+  for (const c of moves) {
+    const b = g.board[c.s];
+    const opening = !b;
+    const dir = opening ? 0 : (c.r < b.lo ? -1 : 1);
+    const atEnd = !opening && ((dir === 1 && c.r === 13) || (dir === -1 && c.r === 1));
+    let score = c.r * 0.5;
+    let kind, next = null, follow = false;
+    if (opening) {
+      follow = has(c.s, 6) || has(c.s, 8);
+      score += -1 + (has(c.s, 8) ? 2 : 0) + (has(c.s, 6) ? 2 : 0);
+      kind = 'opening';
+    } else if (atEnd) {
+      score += 1;
+      kind = 'end';
+    } else {
+      next = { s: c.s, r: c.r + dir };
+      if (has(next.s, next.r)) {
+        score += 2 + 1.5 * Math.min(run(c.s, c.r + dir, dir) - 1, 2);
+        kind = 'chain';
+      } else {
+        score -= 1;
+        kind = c.r >= 10 ? 'high' : 'plain';
+      }
+    }
+    score += Math.random() * noise;
+    if (!best || score > best.score) best = { card: c, score, kind, next, follow };
+  }
+  return best;
+}
+
+const LEVELS = { beginner: 'Beginner', pro: 'Professional', expert: 'Expert' };
+
+/* Expert: for each card that fits, deal the unseen cards at random to the other players, finish the game
+   many times from there, and pick the card that wins most often. It only uses what a player at the table can see:
+   its own hand, the cards on the board and how many cards each opponent holds. */
+const EXPERT_RUNS = 150, PRO_RUNS = 6;
+function placeCard(board, c) {
+  const b = board[c.s];
+  if (!b) board[c.s] = { lo: 7, hi: 7 };
+  else if (c.r < b.lo) b.lo = c.r;
+  else b.hi = c.r;
+}
+function rollout(board, hands, turn, me) {
+  const sim = { board, hands };
+  const n = hands.length;
+  for (let steps = 0; steps < 500; steps++) {
+    const h = hands[turn];
+    const moves = h.filter(c => canPlay(board, c));
+    if (moves.length) {
+      const c = chooseMove(sim, turn, moves, 1.0).card;
+      h.splice(h.indexOf(c), 1);
+      placeCard(board, c);
+      if (!h.length) return turn === me ? 1 : 0;
+    }
+    turn = (turn + 1) % n;
+  }
+  return 0;
+}
+function expertChoose(g, p, moves, runs) {
+  if (moves.length === 1) return moves[0];
+  runs = runs || EXPERT_RUNS;
+  const n = g.n;
+  const seen = new Set();
+  g.board.forEach((b, s) => { if (b) for (let r = b.lo; r <= b.hi; r++) seen.add(s * 20 + r); });
+  g.hands[p].forEach(c => seen.add(c.s * 20 + c.r));
+  const unseen = [];
+  for (let s = 0; s < 4; s++) for (let r = 1; r <= 13; r++) if (!seen.has(s * 20 + r)) unseen.push({ s, r });
+  const wins = moves.map(() => 0);
+  for (let k = 0; k < runs; k++) {
+    shuffle(unseen);
+    const deal = [];
+    let at = 0;
+    for (let i = 0; i < n; i++) {
+      if (i === p) deal.push(null);
+      else { deal.push(unseen.slice(at, at + g.hands[i].length)); at += g.hands[i].length; }
+    }
+    moves.forEach((c, mi) => {
+      const board = g.board.map(b => b && { lo: b.lo, hi: b.hi });
+      const hands = deal.map((d, i) => i === p ? g.hands[p].filter(x => x !== c) : d.slice());
+      placeCard(board, c);
+      if (!hands[p].length) { wins[mi] += 1; return; }
+      wins[mi] += rollout(board, hands, (p + 1) % n, p);
+    });
+  }
+  let bi = 0;
+  for (let i = 1; i < moves.length; i++) if (wins[i] > wins[bi] || (wins[i] === wins[bi] && moves[i].r > moves[bi].r)) bi = i;
+  return moves[bi];
+}
+
+/* Beginner plays any card that fits. Professional tries each card on a few simulated games, so it is
+   usually sensible but sometimes wrong. Expert tries each card on many. */
+function botChoose(g, p, moves) {
+  const lv = (g.levels && g.levels[p]) || g.level || 'pro';
+  if (lv === 'beginner') return moves[Math.floor(Math.random() * moves.length)];
+  return expertChoose(g, p, moves, lv === 'expert' ? EXPERT_RUNS : PRO_RUNS);
+}
+
+/* The training wheel: the best card and a one-line reason, or go ahead when nothing fits. */
+function hintFor(g, p) {
+  const moves = legalMoves(g, p);
+  if (!moves.length) return { card: null, text: 'Nothing in your hand fits. Call go ahead. It costs no penalty.' };
+  const best = expertChoose(g, p, moves);
+  const m = chooseMove(g, p, [best], 0);
+  let why;
+  if (moves.length === 1) why = 'It is your only move.';
+  else if (m.kind === 'end') why = 'It finishes that side of the suit, so it opens nothing for the other players.';
+  else if (m.kind === 'chain') why = 'You also hold the ' + cardText(m.next) + ', so you keep control of this suit.';
+  else if (m.kind === 'opening') why = m.follow ? 'It opens a new suit and you hold cards to follow it.' : 'It is the safest of your options.';
+  else if (m.kind === 'high') why = 'It gets rid of a high card (' + m.card.r + ' points) before it can cost you.';
+  else why = 'Of your options, it hands the other players the least to work with.';
+  return { card: m.card, text: 'Play your ' + cardText(m.card) + '. ' + why };
+}
+
+function dealInfo(n, start) {
+  const cards = start === 'all' ? 48 : 51;
+  const base = Math.floor(cards / n), extra = cards % n;
+  const sizes = Array.from({ length: n }, (_, i) => base + (i < extra ? 1 : 0));
+  return cards + ' cards dealt: ' + sizes.join(', ') + '.';
+}
+
+function timerLeft(g) { return Math.max(0, g.limit - (Date.now() - g._t0)); }
+
+/* ================= state ================= */
+const app = document.getElementById('app');
+const cfg = { players: 4, start: 'one', assist: true, hints: true, timer: true, level: 'pro' };
+let tab = 'computers';
+let G = null; /* the game against computers */
+
+const NET = {
+  status: 'connecting', db: null, user: null, room: null, uid: null,
+  players: [], playersReady: false, profile: null, acctError: '',
+  tables: [], invitesIn: [], invitesTable: [], online: new Set(),
+  tid: null, table: null, seats: [], seatMap: {}, OG: null,
+  tableRef: null, stateRef: null, seatRef: null, tsubs: [], lsubs: [], unPeers: null,
+  notice: '', gnotice: '', hintsUsed: 0, statsDone: null, fresh: false,
+  busy: false, working: false, resumed: false, countBusy: false, pendingJoin: null,
+  form: { max: 4, start: 'one', timer: true, open: true }
+};
+
+/* ================= rendering ================= */
+function renderTabs() {
+  const n = visibleInvites().length;
+  return `<div class="tabs" role="group" aria-label="Game mode">
+    <button class="tab" data-action="tab" data-tab="computers" aria-pressed="${tab === 'computers'}">Vs computers</button>
+    <button class="tab" data-action="tab" data-tab="online" aria-pressed="${tab === 'online'}">Online${n ? `<span class="badge">${n}</span>` : ''}</button>
+  </div>`;
+}
+
+function levelInfo(k) {
+  return { beginner: 'The computers play any card that fits. A good level to learn on.',
+    pro: 'The computers think ahead a little. They play sensibly but still slip up.',
+    expert: 'The computers test every card on many practice games before choosing. Hard to beat.' }[k];
+}
+
+function renderSetup() {
+  const opts = [2, 3, 4].map(n =>
+    `<label class="opt"><input type="radio" name="players" id="players-${n}" value="${n}"${cfg.players === n ? ' checked' : ''}><span>${n} players</span></label>`
+  ).join('');
+  return `
+  <section class="panel setup">
+    <h2>New game</h2>
+    <fieldset>
+      <legend>Players</legend>
+      <div class="seg">${opts}</div>
+      <p class="hint">You play against computer players. <span id="deal-info">${dealInfo(cfg.players, cfg.start)}</span></p>
+    </fieldset>
+    <fieldset>
+      <legend>Computer difficulty</legend>
+      <div class="seg">${Object.keys(LEVELS).map(k =>
+        `<label class="opt"><input type="radio" name="level" id="level-${k}" value="${k}"${cfg.level === k ? ' checked' : ''}><span>${LEVELS[k]}</span></label>`).join('')}</div>
+      <p class="hint" id="level-info">${levelInfo(cfg.level)}</p>
+    </fieldset>
+    <fieldset>
+      <legend>Key cards on the table at the start</legend>
+      <div class="seg">
+        <label class="opt"><input type="radio" name="start" id="start-one" value="one"${cfg.start === 'one' ? ' checked' : ''}><span>Just the 7♦</span></label>
+        <label class="opt"><input type="radio" name="start" id="start-all" value="all"${cfg.start === 'all' ? ' checked' : ''}><span>All four 7s</span></label>
+      </div>
+    </fieldset>
+    <div style="display:grid;gap:10px">
+      <label class="check"><input type="checkbox" name="timer" id="timer-opt"${cfg.timer ? ' checked' : ''}> Turn timer (40 seconds)</label>
+      <label class="check"><input type="checkbox" name="assist" id="assist"${cfg.assist ? ' checked' : ''}> Highlight the cards I can play</label>
+      <label class="check"><input type="checkbox" name="hints" id="hints"${cfg.hints ? ' checked' : ''}> Training wheel: let me ask for a hint</label>
+      <p class="hint" style="margin:0">With the timer on, go ahead is called for you when 40 seconds run out.</p>
+    </div>
+    <div><button class="btn primary" data-action="deal" id="deal">Deal</button></div>
+  </section>`;
+}
+
+function renderOpps(g) {
+  let out = '';
+  for (let i = 0; i < g.n; i++) {
+    if (i === g.me) continue;
+    const cnt = g.hands[i].length;
+    const seat = g.mode === 'online' ? NET.seatMap[g.players[i]] : null;
+    const gone = !!(seat && seat.left);
+    out += `<div class="opp${!g.over && g.turn === i ? ' turn' : ''}">
+      <div class="opp-head"><span class="opp-name">${esc(g.names[i])}</span><span class="num">${cnt} ${cnt === 1 ? 'card' : 'cards'}</span></div>
+      <div class="opp-sub">${gone ? 'Left the game' : (g.last[i] ? esc(g.last[i]) : '&nbsp;')}${g.pen[i] ? ` <span class="pen num">· penalty ${g.pen[i]}</span>` : ''}</div>
+    </div>`;
+  }
+  const lv = g.mode === 'local' && g.level ? `<p class="sub" style="margin:0">Computers: ${LEVELS[g.level]}</p>` : '';
+  return `<div class="opps">${out}</div>${lv}`;
+}
+
+function needText(b) {
+  if (!b) return 'Needs a 7';
+  const parts = [];
+  if (b.lo > 1) parts.push(label(b.lo - 1));
+  if (b.hi < 13) parts.push(label(b.hi + 1));
+  return parts.length ? 'Next: ' + parts.join(' or ') : 'Complete';
+}
+
+function renderBoard(g) {
+  return '<div class="board">' + SUITS.map((su, s) => {
+    const b = g.board[s];
+    let slots = '';
+    for (let r = 1; r <= 13; r++) {
+      const on = b && r >= b.lo && r <= b.hi;
+      const next = b ? (r === b.lo - 1 || r === b.hi + 1) : r === 7;
+      const cls = ['slot'];
+      if (on) cls.push('on');
+      if (on && su.red) cls.push('redsuit');
+      if (on && r === 7) cls.push('key');
+      if (!on && next) cls.push('next');
+      if (g.fresh && g.fresh.s === s && g.fresh.r === r) cls.push('fresh');
+      slots += `<div class="${cls.join(' ')}">${label(r)}</div>`;
+    }
+    return `<div class="suit">
+      <div class="suit-head"><span class="sname"><span class="sym${su.red ? ' red' : ''}">${su.sym}</span>${su.name}</span><span class="need">${needText(b)}</span></div>
+      <div class="track">${slots}</div>
+    </div>`;
+  }).join('') + '</div>';
+}
+
+function renderTimer(g) {
+  if (!g.hard) return '';
+  if (g.mode === 'local' && g.turn !== g.me) {
+    return '<div class="timer idle" id="timer"><div class="timer-bar"><div class="timer-fill" id="timer-fill" style="width:0%"></div></div><span class="timer-text" id="timer-text">Wait</span></div>';
+  }
+  const left = timerLeft(g);
+  return `<div class="timer${left <= 10000 ? ' low' : ''}" id="timer"><div class="timer-bar"><div class="timer-fill" id="timer-fill" style="width:${(left / g.limit * 100).toFixed(1)}%"></div></div><span class="timer-text" id="timer-text">${Math.ceil(left / 1000)}s</span></div>`;
+}
+
+function statusText(g) {
+  if (g.me < 0) return 'You are watching this game.';
+  if (g.turn === g.me) {
+    if (!g.assist) return 'Your turn.';
+    return legalMoves(g, g.me).length ? 'Your turn. Play a highlighted card.' : 'Your turn. Nothing fits, so call go ahead.';
+  }
+  return g.mode === 'online' ? 'Waiting for ' + esc(g.names[g.turn]) + '…' : esc(g.names[g.turn]) + ' is playing…';
+}
+
+function renderHand(g) {
+  const me = g.me;
+  const myTurn = !g.over && g.turn === me;
+  const hand = g.hands[me];
+  const moves = legalMoves(g, me).length;
+  let groups = '';
+  for (let s = 0; s < 4; s++) {
+    const cs = hand.filter(c => c.s === s);
+    if (!cs.length) continue;
+    groups += '<div class="group">' + cs.map(c => {
+      const ok = canPlay(g.board, c);
+      const cls = ['card'];
+      if (SUITS[s].red) cls.push('redsuit');
+      if (myTurn && g.assist) cls.push(ok ? 'ok' : 'no');
+      if (myTurn && g.hint && g.hint.card && g.hint.card.s === s && g.hint.card.r === c.r) cls.push('hint');
+      const aria = label(c.r) + ' of ' + SUITS[s].name + (myTurn && g.assist ? (ok ? ', playable' : ', not playable yet') : '');
+      return `<button class="${cls.join(' ')}" data-action="play" data-s="${s}" data-r="${c.r}" aria-label="${aria}"><span class="r">${label(c.r)}</span><span class="s">${SUITS[s].sym}</span></button>`;
+    }).join('') + '</div>';
+  }
+  const hasMoves = moves > 0;
+  const passLabel = myTurn && g.assist && hasMoves ? 'Go ahead · +1 penalty' : 'Go ahead';
+  const passCls = myTurn && g.assist ? (hasMoves ? 'btn warn' : 'btn primary') : 'btn';
+  const leaveBtn = g.mode === 'online'
+    ? '<button class="btn" data-action="tbl-leave" id="leave-game">Leave game</button>'
+    : '<button class="btn" data-action="setup" id="new-game">New game</button>';
+  return `
+  <section class="panel">
+    <div class="me">
+      <strong>${g.mode === 'online' ? esc(g.names[me]) : 'You'}</strong>
+      <span class="stat num">${hand.length} ${hand.length === 1 ? 'card' : 'cards'}</span>
+      <span class="stat num">Hand worth ${handPoints(hand)}</span>
+      <span class="stat num">Penalties ${g.pen[me]}</span>
+      ${g.hints && g.hintsUsed ? `<span class="stat num">Hints used ${g.hintsUsed}</span>` : ''}
+    </div>
+    <div class="hand">${groups}</div>
+    <div class="actions">
+      <button class="${passCls}" data-action="pass" id="pass"${myTurn ? '' : ' disabled'}>${passLabel}</button>
+      ${g.hints ? `<button class="btn" data-action="hint" id="hint"${myTurn ? '' : ' disabled'}>Hint</button>` : ''}
+      ${leaveBtn}
+    </div>
+  </section>`;
+}
+
+function renderResults(g) {
+  const w = g.winner;
+  const head = w === g.me ? 'You won' : esc(g.names[w]) + ' won';
+  const rows = g.results.map((r, k) => `
+    <tr class="${k === 0 ? 'first' : ''}">
+      <td class="place">${k + 1}</td>
+      <td><strong>${esc(g.names[r.i])}</strong>${g.mode === 'online' && r.i === g.me ? ' <span class="sub">(you)</span>' : ''}
+        <div class="left">${r.cards.length ? r.cards.length + ' left: ' + r.cards.map(cardText).join(' ') : 'Hand empty'}</div></td>
+      <td class="n num">${r.hand}</td>
+      <td class="n num">${r.pen}</td>
+      <td class="n num"><strong>${r.total}</strong></td>
+    </tr>`).join('');
+  const buttons = g.mode === 'online'
+    ? '<button class="btn primary" data-action="tbl-leave" id="back-lobby">Back to lobby</button>'
+    : '<button class="btn primary" data-action="deal" id="play-again">Play again</button><button class="btn" data-action="setup" id="change-setup">Change setup</button>';
+  return `
+  <section class="panel results">
+    <h2>${head}</h2>
+    <div class="tablewrap"><table>
+      <thead><tr><th>#</th><th>Player</th><th class="n">Hand</th><th class="n">Penalty</th><th class="n">Points</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table></div>
+    <div class="actions">${buttons}</div>
+  </section>`;
+}
+
+function renderGameScreen(g) {
+  let html = renderOpps(g) + renderBoard(g);
+  if (g.over) html += renderResults(g);
+  else {
+    html += renderTimer(g);
+    html += `<div class="status" aria-live="polite"><span>${statusText(g)}</span>${g.notice ? `<span class="notice">${esc(g.notice)}</span>` : ''}${g.hint && g.turn === g.me ? `<span class="hintbox">Hint: ${esc(g.hint.text)}</span>` : ''}</div>`;
+    if (g.me >= 0) html += renderHand(g);
+    else html += '<div class="actions"><button class="btn" data-action="tbl-leave" id="leave-game">Leave</button></div>';
+  }
+  return `<div class="stack">${html}</div>`;
+}
+
+/* ---------- online screens ---------- */
+function panel(title, body) {
+  return `<section class="panel section"><h2>${title}</h2>${body}</section>`;
+}
+
+function visibleInvites() {
+  const now = Date.now();
+  return NET.invitesIn.filter(i => i.status === 'pending' && now - (i.at || 0) < 86400000 && NET.tables.some(t => t.id === i.table));
+}
+
+function recordText(p) { return (p.wins || 0) + ' wins · ' + (p.games || 0) + ' games'; }
+
+function renderAccountForm() {
+  return `<section class="panel section">
+    <h2>Create your player account</h2>
+    <p class="empty">Pick a name other players will see. You stay signed in through Claude, so there is no password. Your wins and games are kept with this name.</p>
+    <div class="field"><label for="acct-name">Player name</label>
+      <input type="text" id="acct-name" maxlength="16" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="3 to 16 letters or numbers"></div>
+    ${NET.acctError ? `<p class="err" role="alert">${esc(NET.acctError)}</p>` : ''}
+    <div><button class="btn primary" data-action="acct-create" id="acct-create"${NET.working ? ' disabled' : ''}>Create account</button></div>
+  </section>`;
+}
+
+function renderAccountBar() {
+  const p = NET.profile;
+  return `<section class="panel acct-head">
+    <div><strong class="pname">${esc(p.name)}</strong><div class="sub num">${recordText(p)}</div></div>
+    <div class="opts">
+      <label class="check"><input type="checkbox" name="assist" id="assist"${cfg.assist ? ' checked' : ''}> Highlight playable cards</label>
+      <label class="check"><input type="checkbox" name="hints" id="hints"${cfg.hints ? ' checked' : ''}> Training wheel hints</label>
+    </div>
+  </section>`;
+}
+
+function playerRows(forInvite) {
+  const list = NET.players.slice().sort((a, b) => {
+    const ao = NET.online.has(a.id) ? 0 : 1, bo = NET.online.has(b.id) ? 0 : 1;
+    return ao - bo || String(a.name).localeCompare(String(b.name));
+  }).slice(0, 60);
+  if (!list.length) return '<p class="empty">No players yet.</p>';
+  return '<div class="list">' + list.map(p => {
+    const me = p.id === NET.uid;
+    const on = NET.online.has(p.id);
+    let action = '';
+    if (forInvite && !me) {
+      const seated = NET.seats.some(s => s.id === p.id && !s.left);
+      const inv = NET.invitesTable.find(i => i.to === p.id);
+      const full = NET.seats.filter(s => !s.left).length >= (NET.table ? NET.table.max : 4);
+      if (seated) action = '<span class="sub">At your table</span>';
+      else if (inv && inv.status === 'pending') action = '<span class="sub">Invited</span>';
+      else action = `<button class="btn small" data-action="inv-send" data-uid="${esc(p.id)}"${full ? ' disabled' : ''}>${inv && inv.status === 'declined' ? 'Invite again' : 'Invite'}</button>`;
+    }
+    return `<div class="row"><div class="who"><span class="dot${on ? ' on' : ''}" title="${on ? 'Online now' : 'Not online'}"></span>
+      <div class="txt"><span class="pname">${esc(p.name)}</span>${me ? '<span class="tag">you</span>' : ''}<div class="sub num">${recordText(p)}</div></div></div>${action}</div>`;
+  }).join('') + '</div>';
+}
+
+function startLabel(s) { return s === 'all' ? 'All four 7s' : 'Just the 7♦'; }
+
+function renderLobby() {
+  let h = renderAccountBar();
+  if (NET.notice) h += `<div class="notice-panel" role="status">${esc(NET.notice)}</div>`;
+  const inv = visibleInvites();
+  if (inv.length) {
+    h += panel('Invitations', '<div class="list">' + inv.map(i => {
+      const t = NET.tables.find(x => x.id === i.table) || {};
+      return `<div class="row"><div class="txt"><span class="pname">${esc(i.fromName || 'A player')}</span> invited you
+        <div class="sub">Up to ${esc(t.max || 4)} players · ${startLabel(t.start)}</div></div>
+        <div style="display:flex;gap:6px"><button class="btn small primary" data-action="inv-accept" data-iid="${esc(i.id)}" data-tid="${esc(i.table)}">Accept</button>
+        <button class="btn small" data-action="inv-decline" data-iid="${esc(i.id)}">Decline</button></div></div>`;
+    }).join('') + '</div>');
+  }
+  const f = NET.form;
+  h += `<section class="panel section">
+    <h2>Call for a game</h2>
+    <fieldset><legend>Players at the table</legend><div class="seg">${[2, 3, 4].map(n =>
+      `<label class="opt"><input type="radio" name="t-max" id="tmax-${n}" value="${n}"${f.max === n ? ' checked' : ''}><span>${n} players</span></label>`).join('')}</div></fieldset>
+    <fieldset><legend>Key cards on the table at the start</legend><div class="seg">
+      <label class="opt"><input type="radio" name="t-start" id="tstart-one" value="one"${f.start === 'one' ? ' checked' : ''}><span>Just the 7♦</span></label>
+      <label class="opt"><input type="radio" name="t-start" id="tstart-all" value="all"${f.start === 'all' ? ' checked' : ''}><span>All four 7s</span></label></div></fieldset>
+    <div style="display:grid;gap:10px">
+      <label class="check"><input type="checkbox" name="t-timer" id="t-timer"${f.timer ? ' checked' : ''}> Turn timer (40 seconds)</label>
+      <label class="check"><input type="checkbox" name="t-open" id="t-open"${f.open ? ' checked' : ''}> List it in open games so anyone can join</label>
+    </div>
+    <div><button class="btn primary" data-action="tbl-create" id="tbl-create"${NET.working ? ' disabled' : ''}>Call for a game</button></div>
+  </section>`;
+  const open = NET.tables.filter(t => t.open || t.host === NET.uid || inv.some(i => i.table === t.id));
+  h += panel('Open games', open.length ? '<div class="list">' + open.map(t => {
+    const full = (t.count || 1) >= t.max;
+    return `<div class="row"><div class="txt"><span class="pname">${esc(t.hostName)}</span>
+      <div class="sub num">${esc(t.count || 1)}/${esc(t.max)} players · ${startLabel(t.start)} · ${t.timer ? 'Timer on' : 'No timer'}</div></div>
+      <button class="btn small primary" data-action="tbl-join" data-tid="${esc(t.id)}"${full ? ' disabled' : ''}>${full ? 'Full' : 'Join'}</button></div>`;
+  }).join('') + '</div>' : '<p class="empty">No open games right now. Call for one above.</p>');
+  h += panel('Players', playerRows(false));
+  return `<div class="stack">${h}</div>`;
+}
+
+function renderTable() {
+  const t = NET.table;
+  if (!t) return `<div class="stack">${panel('Opening table…', '<p class="empty">Connecting to the table.</p>')}</div>`;
+  const isHost = t.host === NET.uid;
+  const seated = NET.seats.filter(s => !s.left);
+  let seatRows = '';
+  for (let i = 0; i < t.max; i++) {
+    const s = seated[i];
+    seatRows += s
+      ? `<div class="row"><div class="who"><span class="dot${NET.online.has(s.id) ? ' on' : ''}"></span><span class="pname">${esc(s.name)}</span>${s.id === t.host ? '<span class="tag">host</span>' : ''}${s.id === NET.uid ? '<span class="tag">you</span>' : ''}</div></div>`
+      : '<div class="row"><span class="sub">Open seat</span></div>';
+  }
+  let h = renderAccountBar();
+  if (NET.notice) h += `<div class="notice-panel" role="status">${esc(NET.notice)}</div>`;
+  h += panel(`${esc(t.hostName)}'s table`,
+    `<p class="empty num">Up to ${esc(t.max)} players · ${startLabel(t.start)} · ${t.timer ? 'Timer on' : 'No timer'}${t.open ? ' · Listed in open games' : ' · Invite only'}</p>
+     <div class="list">${seatRows}</div>
+     <div class="actions" style="margin-top:0">
+       ${isHost ? `<button class="btn primary" data-action="tbl-start" id="tbl-start"${seated.length < 2 || NET.working ? ' disabled' : ''}>Start game</button>` : `<span class="sub">Waiting for ${esc(t.hostName)} to start.</span>`}
+       <button class="btn" data-action="tbl-leave" id="tbl-leave">${isHost ? 'Close table' : 'Leave table'}</button>
+     </div>`);
+  const link = ARTIFACT_URL + '#table-' + NET.tid;
+  h += panel('Invite players',
+    `<div class="field"><label for="invite-link">Invite link</label>
+       <div class="linkbox"><input type="text" id="invite-link" readonly value="${esc(link)}"><button class="btn small" data-action="copy-link" id="copy-link">Copy</button></div>
+       <p class="hint" style="margin:0">Anyone who opens this link can join your table while it has an open seat.</p></div>
+     ${isHost ? `<h3>Players</h3>${playerRows(true)}` : ''}`);
+  return `<div class="stack">${h}</div>`;
+}
+
+function renderExplain(title, text) {
+  return `<div class="stack">${panel(title, `<p class="empty">${text}</p>`)}</div>`;
+}
+
+function renderOnline() {
+  if (NET.status === 'connecting') return renderExplain('Connecting…', 'Reaching the online service.');
+  if (NET.status === 'unavailable') return renderExplain('Online play is not available', window.SKIIDO_SETUP_MISSING ? 'This copy of SKIIDO is not connected to its online service yet. The site owner needs to finish the setup steps in README.md. You can still play against computers.' : 'Online play could not connect. Check your internet connection and reload the page. You can still play against computers.');
+  if (NET.status === 'readonly') return renderExplain('You have view-only access', 'You can open this page but not join games. Ask the owner for Contributor access (Editor access if you are outside their organization). You can still play against computers.');
+  if (!NET.playersReady) return renderExplain('Loading players…', 'Looking for your account.');
+  if (!NET.profile) return `<div class="stack">${renderAccountForm()}</div>`;
+  if (NET.tid && NET.table && NET.table.status !== 'open') {
+    if (NET.OG) return renderGameScreen(NET.OG);
+    return renderExplain('Starting…', 'Dealing the cards.');
+  }
+  if (NET.tid) return renderTable();
+  return renderLobby();
+}
+
+function captureFocus() {
+  const a = document.activeElement;
+  if (!a || !a.id || !app.contains || !app.contains(a)) return null;
+  return { id: a.id, start: a.selectionStart, end: a.selectionEnd, value: a.value };
+}
+function restoreFocus(f) {
+  if (!f) return;
+  const el = document.getElementById(f.id);
+  if (!el) return;
+  if (el.tagName === 'INPUT' && el.type === 'text' && !el.readOnly) el.value = f.value;
+  el.focus();
+  try { if (f.start != null) el.setSelectionRange(f.start, f.end); } catch (e) { /* not a text field */ }
+}
+
+function render() {
+  const f = captureFocus();
+  const body = tab === 'computers' ? (G ? renderGameScreen(G) : renderSetup()) : renderOnline();
+  app.innerHTML = `<div class="stack">${renderTabs()}${body}</div>`;
+  restoreFocus(f);
+}
+
+/* ================= local game ================= */
+function startLocal() {
+  G = makeLocal(cfg.players, cfg.start, cfg.assist, cfg.hints, cfg.timer, cfg.level);
+  render();
+  schedule();
+}
+
+function schedule() {
+  if (!G || G.over || G.turn === G.me) return;
+  const id = G.id;
+  setTimeout(() => { if (G && G.id === id && !G.over && G.turn !== G.me) botMove(); }, 750);
+}
+
+function botMove() {
+  const g = G, p = g.turn;
+  const moves = legalMoves(g, p);
+  if (moves.length) applyPlay(g, p, botChoose(g, p, moves));
+  else applyPass(g, p, false);
+  if (!g.over) advance(g);
+  render();
+  schedule();
+}
+
+function localTimeUp() {
+  const g = G;
+  const hit = applyPass(g, g.me, true, 'Out of time');
+  advance(g);
+  g.notice = hit ? 'Time ran out. You had a card that fit, so that costs 1 point.' : 'Time ran out. Go ahead was called for you.';
+  render();
+  schedule();
+}
+
+/* ================= input on whichever game is showing ================= */
+function inputGame() {
+  if (tab === 'computers') return G;
+  if (NET.OG && NET.table && NET.table.status !== 'open') return NET.OG;
+  return null;
+}
+
+function afterAction(g) {
+  if (g.mode === 'online') {
+    NET.gnotice = g.notice || '';
+    render();
+    commitOnline(g);
+  } else {
+    render();
+    schedule();
+  }
+}
+
+function doPlay(s, r) {
+  const g = inputGame();
+  if (!g || g.over || g.me < 0 || g.turn !== g.me) return;
+  const c = g.hands[g.me].find(x => x.s === s && x.r === r);
+  if (!c) return;
+  if (!canPlay(g.board, c)) { g.notice = cardText(c) + " doesn't fit yet."; render(); return; }
+  g.notice = '';
+  applyPlay(g, g.me, c);
+  if (!g.over) advance(g);
+  g.rev += 1;
+  afterAction(g);
+}
+
+function doPass() {
+  const g = inputGame();
+  if (!g || g.over || g.me < 0 || g.turn !== g.me) return;
+  const hit = applyPass(g, g.me, true);
+  advance(g);
+  g.rev += 1;
+  if (hit) g.notice = 'You had a card that fit, so that costs 1 point.';
+  afterAction(g);
+}
+
+function showHint() {
+  const g = inputGame();
+  if (!g || g.over || g.me < 0 || g.turn !== g.me || !g.hints) return;
+  if (!g.hint) { g.hintsUsed += 1; NET.hintsUsed = g.hintsUsed; g.hint = hintFor(g, g.me); }
+  render();
+  const b = document.getElementById('hint');
+  if (b) b.focus();
+}
+
+/* ================= countdown ================= */
+function updateTimerDom(g) {
+  if (!g.hard) return;
+  const left = timerLeft(g);
+  const fill = document.getElementById('timer-fill');
+  const text = document.getElementById('timer-text');
+  const box = document.getElementById('timer');
+  if (fill) fill.style.width = (left / g.limit * 100) + '%';
+  if (text) text.textContent = Math.ceil(left / 1000) + 's';
+  if (box) box.classList.toggle('low', left <= 10000);
+}
+
+function tick() {
+  if (G && !G.over && tab === 'computers' && G.hard && G.turn === G.me) {
+    if (timerLeft(G) <= 0) localTimeUp(); else updateTimerDom(G);
+  }
+  const og = NET.OG;
+  if (og && !og.over && NET.table && NET.table.status === 'playing') {
+    if (tab === 'online') updateTimerDom(og);
+    onlineTick(og);
+  }
+}
+setInterval(tick, 250);
+
+/* ================= online: data ================= */
+function errText(e) {
+  const c = e && e.code;
+  if (c === 'quota_exceeded') return "This page's storage is full. Ask the owner to clear old games.";
+  if (c === 'invalid_argument') return "That isn't allowed right now. Reload the page and try again.";
+  if (c === 'resource_exhausted') return 'Too many actions at once. Wait a moment and try again.';
+  return 'Something went wrong. Try again.';
+}
+function netErr() {
+  NET.notice = 'The connection to the online service was lost. Reload the page to reconnect.';
+  render();
+}
+function docs(snap) { return snap.docs.map(d => Object.assign({ id: d.id }, d.data())); }
+function saveTid(t) { try { if (t) localStorage.setItem('kc-table', t); else localStorage.removeItem('kc-table'); } catch (e) { /* storage may be unavailable */ } }
+function readHash() { const m = /^#table-([a-z0-9]+)$/.exec(location.hash || ''); return m ? m[1] : null; }
+
+async function netInit() {
+  const c = window.claude;
+  if (!c || typeof c.use !== 'function') { NET.status = 'unavailable'; render(); return; }
+  const timer = setTimeout(() => { if (NET.status === 'connecting') { NET.status = 'unavailable'; render(); } }, 10000);
+  try {
+    const [db, user, room] = await Promise.all([c.use('db'), c.use('user'), c.use('room')]);
+    clearTimeout(timer);
+    if (!db || !user) { NET.status = 'unavailable'; render(); return; }
+    const uid = await user.id();
+    if (!uid) { NET.status = 'unavailable'; render(); return; }
+    NET.db = db; NET.user = user; NET.room = room; NET.uid = uid;
+    const can = await user.can('data.write');
+    if (can === false) { NET.status = 'readonly'; render(); return; }
+    NET.status = 'ready';
+    subscribeLobby();
+    render();
+  } catch (e) {
+    clearTimeout(timer);
+    NET.status = 'unavailable';
+    render();
+  }
+}
+
+function subscribeLobby() {
+  const db = NET.db, uid = NET.uid;
+  NET.lsubs = [
+    db.collection('players').onSnapshot(snap => {
+      NET.players = docs(snap);
+      NET.profile = NET.players.find(p => p.id === uid) || null;
+      if (!snap.metadata.fromCache || NET.profile) NET.playersReady = true;
+      afterProfile();
+      render();
+    }, netErr),
+    db.collection('tables').where('status', '==', 'open').limit(40).onSnapshot(snap => {
+      NET.tables = docs(snap).sort((a, b) => (b.created || 0) - (a.created || 0));
+      render();
+    }, netErr),
+    db.collection('invites').where('to', '==', uid).onSnapshot(snap => {
+      NET.invitesIn = docs(snap);
+      render();
+    }, netErr)
+  ];
+  setTimeout(() => { if (!NET.playersReady) { NET.playersReady = true; render(); } }, 10000);
+  if (NET.room) {
+    try {
+      NET.room.presence({ here: true }).catch(() => {});
+      NET.unPeers = NET.room.onPeers(ch => {
+        const s = new Set();
+        for (const p of ch.peers) if (p.by && p.kind === 'viewer') s.add(p.by);
+        NET.online = s;
+        if (tab === 'online' && !(NET.OG && NET.table && NET.table.status !== 'open')) render();
+      });
+    } catch (e) { /* presence is optional */ }
+  }
+}
+
+function afterProfile() {
+  if (!NET.profile || NET.tid) return;
+  if (NET.pendingJoin) {
+    const t = NET.pendingJoin;
+    NET.pendingJoin = null;
+    NET.resumed = true;
+    joinTable(t).catch(e => { NET.notice = errText(e); }).then(render);
+    return;
+  }
+  if (!NET.resumed) { NET.resumed = true; resumeTable(); }
+}
+
+async function resumeTable() {
+  let tid = null;
+  try { tid = localStorage.getItem('kc-table'); } catch (e) { /* ignore */ }
+  if (!tid) return;
+  try {
+    const seat = await NET.db.doc('tables/' + tid + '/seats/' + NET.uid).get();
+    const t = await NET.db.doc('tables/' + tid).get();
+    if (seat.exists && !seat.data().left && t.exists && (t.data().status === 'open' || t.data().status === 'playing')) {
+      tab = 'online';
+      enterTable(tid);
+    } else saveTid(null);
+  } catch (e) { /* stay in the lobby */ }
+}
+
+async function createAccount(raw) {
+  const name = String(raw || '').trim();
+  if (!/^[A-Za-z0-9_-]{3,16}$/.test(name)) return 'Use 3 to 16 letters, numbers, dashes or underscores.';
+  const key = name.toLowerCase();
+  const ref = NET.db.doc('names/' + key);
+  const pre = await ref.get();
+  if (pre.exists && pre.data().owner && pre.data().owner !== NET.uid) return 'That name is taken. Pick another.';
+  const lease = await ref.acquire({ holder: NET.uid, ttlMs: 5000 });
+  if (!lease.acquired) return 'Someone is claiming that name right now. Try again in a few seconds.';
+  const snap = await ref.get();
+  const owner = snap.exists ? snap.data().owner : null;
+  if (owner && owner !== NET.uid) return 'That name is taken. Pick another.';
+  await ref.set({ owner: NET.uid });
+  await NET.db.doc('players/' + NET.uid).set({ name, nameKey: key, created: Date.now(), games: 0, wins: 0, lastGame: '' });
+  return '';
+}
+
+async function acctCreate() {
+  if (NET.working) return;
+  const input = document.getElementById('acct-name');
+  NET.working = true;
+  NET.acctError = '';
+  render();
+  try { NET.acctError = await createAccount(input ? input.value : ''); }
+  catch (e) { NET.acctError = errText(e); }
+  NET.working = false;
+  render();
+}
+
+/* ---------- tables ---------- */
+function enterTable(tid) {
+  dropTableSubs();
+  const db = NET.db, base = 'tables/' + tid;
+  NET.tid = tid; NET.table = null; NET.seats = []; NET.seatMap = {}; NET.OG = null;
+  NET.invitesTable = []; NET.hintsUsed = 0; NET.statsDone = null; NET.fresh = false; NET.gnotice = '';
+  NET.tableRef = db.doc(base);
+  NET.stateRef = db.doc(base + '/state/game');
+  NET.seatRef = db.doc(base + '/seats/' + NET.uid);
+  NET.tsubs = [
+    NET.tableRef.onSnapshot(onTable, netErr),
+    db.collection(base + '/seats').onSnapshot(onSeats, netErr),
+    NET.stateRef.onSnapshot(onState, netErr),
+    db.collection('invites').where('table', '==', tid).onSnapshot(snap => { NET.invitesTable = docs(snap); render(); }, netErr)
+  ];
+  saveTid(tid);
+  render();
+}
+
+function dropTableSubs() {
+  for (const u of NET.tsubs) { try { u(); } catch (e) { /* already stopped */ } }
+  NET.tsubs = [];
+}
+
+function exitTable(msg) {
+  dropTableSubs();
+  NET.tid = null; NET.table = null; NET.seats = []; NET.seatMap = {}; NET.OG = null; NET.invitesTable = [];
+  NET.tableRef = NET.stateRef = NET.seatRef = null;
+  NET.notice = msg || '';
+  saveTid(null);
+  render();
+}
+
+function syncCount() {
+  const t = NET.table;
+  if (!t || t.host !== NET.uid || t.status !== 'open' || NET.countBusy || !NET.tableRef) return;
+  const n = NET.seats.filter(s => !s.left).length;
+  if (n === 0 || t.count === n) return;
+  NET.countBusy = true;
+  NET.tableRef.update({ count: n }).catch(() => {}).then(() => { NET.countBusy = false; });
+}
+
+function onTable(snap) {
+  if (!snap.exists) {
+    if (snap.metadata && snap.metadata.fromCache) return;
+    exitTable('That table is gone.');
+    return;
+  }
+  const t = Object.assign({ id: snap.id }, snap.data());
+  NET.table = t;
+  if (t.status === 'closed') { exitTable(t.host === NET.uid ? '' : 'The host closed the table.'); return; }
+  syncCount();
+  render();
+}
+
+function onSeats(snap) {
+  NET.seats = docs(snap).sort((a, b) => (a.at || 0) - (b.at || 0) || (a.id < b.id ? -1 : 1));
+  NET.seatMap = {};
+  for (const s of NET.seats) NET.seatMap[s.id] = s;
+  syncCount();
+  render();
+}
+
+function onState(snap) {
+  NET.fresh = !(snap.metadata && snap.metadata.fromCache);
+  if (!snap.exists) return;
+  adoptState(snap.data(), false);
+  render();
+}
+
+function adoptState(d, force) {
+  const cur = NET.OG;
+  if (!force && cur && canon(persist(cur)) === canon(persist(d))) return;
+  const g = persist(d);
+  g.mode = 'online';
+  g.me = g.players.indexOf(NET.uid);
+  g.assist = cfg.assist; g.hints = cfg.hints; g.hint = null; g.hintsUsed = NET.hintsUsed;
+  g._t0 = Date.now();
+  if (g.turn === g.me) NET.gnotice = '';
+  g.notice = g.turn === g.me ? '' : NET.gnotice;
+  NET.OG = g;
+  if (g.over) finalizeStats(g);
+}
+
+async function finalizeStats(g) {
+  const key = NET.tid, p = NET.profile;
+  if (!key || g.me < 0 || NET.statsDone === key || !p || p.lastGame === key) return;
+  NET.statsDone = key;
+  try {
+    await NET.db.doc('players/' + NET.uid).update({ games: (p.games || 0) + 1, wins: (p.wins || 0) + (g.winner === g.me ? 1 : 0), lastGame: key });
+  } catch (e) { /* the record can be fixed next game */ }
+}
+
+async function createTable() {
+  const f = NET.form;
+  const tid = 't' + Math.random().toString(36).slice(2, 10);
+  const now = Date.now();
+  await NET.db.doc('tables/' + tid).set({
+    host: NET.uid, hostName: NET.profile.name, max: f.max, start: f.start, timer: !!f.timer,
+    open: !!f.open, status: 'open', created: now, count: 1
+  });
+  await NET.db.doc('tables/' + tid + '/seats/' + NET.uid).set({ name: NET.profile.name, at: now, left: false });
+  tab = 'online';
+  enterTable(tid);
+}
+
+async function joinTable(tid) {
+  const db = NET.db;
+  const t = await db.doc('tables/' + tid).get();
+  if (!t.exists || t.data().status !== 'open') { NET.notice = 'That game has already started or was closed.'; return; }
+  const mine = await db.doc('tables/' + tid + '/seats/' + NET.uid).get();
+  if (!mine.exists || mine.data().left) {
+    const seats = await db.collection('tables/' + tid + '/seats').get();
+    const taken = seats.docs.filter(d => !d.data().left).length;
+    if (taken >= t.data().max) { NET.notice = 'That table is full.'; return; }
+    await db.doc('tables/' + tid + '/seats/' + NET.uid).set({ name: NET.profile.name, at: Date.now(), left: false });
+  }
+  tab = 'online';
+  enterTable(tid);
+}
+
+async function leaveTable() {
+  const t = NET.table;
+  if (!NET.tid) return;
+  try {
+    if (t && t.status === 'open') {
+      if (t.host === NET.uid) await NET.tableRef.update({ status: 'closed' });
+      await NET.seatRef.delete();
+    } else if (t && t.status === 'playing') {
+      await NET.seatRef.update({ left: true });
+    }
+  } catch (e) { /* leave anyway */ }
+  exitTable('');
+}
+
+async function startOnline() {
+  const t = NET.table;
+  if (!t || t.host !== NET.uid || t.status !== 'open') return;
+  const seats = NET.seats.filter(s => !s.left).slice(0, t.max);
+  if (seats.length < 2) { NET.notice = 'You need at least two players to start.'; return; }
+  const g = dealGame(seats.map(s => s.name), t.start);
+  g.id = NET.tid;
+  g.players = seats.map(s => s.id);
+  g.hard = !!t.timer;
+  g.limit = t.timer ? TURN_MS : AWAY_MS;
+  await NET.stateRef.set(persist(g));
+  await NET.tableRef.update({ status: 'playing' });
+}
+
+async function sendInvite(toUid) {
+  if (!NET.tid || !NET.table) return;
+  const iid = NET.tid + '-' + toUid;
+  await NET.db.doc('invites/' + iid).set({ from: NET.uid, fromName: NET.profile.name, to: toUid, table: NET.tid, status: 'pending', at: Date.now() });
+}
+
+async function acceptInvite(iid, tid) {
+  await joinTable(tid);
+  if (NET.tid === tid) await NET.db.doc('invites/' + iid).update({ status: 'accepted' });
+}
+
+async function declineInvite(iid) {
+  await NET.db.doc('invites/' + iid).update({ status: 'declined' });
+}
+
+async function copyLink() {
+  const url = ARTIFACT_URL + '#table-' + NET.tid;
+  try { await navigator.clipboard.writeText(url); NET.notice = 'Invite link copied.'; }
+  catch (e) {
+    NET.notice = 'Copy the link from the box above.';
+    const box = document.getElementById('invite-link');
+    if (box) { box.focus(); box.select(); }
+  }
+  render();
+}
+
+async function act(fn) {
+  if (NET.working) return;
+  NET.working = true;
+  NET.notice = '';
+  render();
+  try { await fn(); } catch (e) { NET.notice = errText(e); }
+  NET.working = false;
+  render();
+}
+
+/* ---------- online: playing ---------- */
+async function commitOnline(g) {
+  NET.busy = true;
+  try {
+    const cur = await NET.stateRef.get();
+    if (!cur.exists || cur.data().rev !== g.rev - 1) { const err = new Error('conflict'); err.code = 'conflict'; throw err; }
+    await NET.stateRef.set(persist(g));
+    if (g.over) finalizeStats(g);
+    if (g.over) await NET.tableRef.update({ status: 'done' });
+  } catch (e) {
+    NET.gnotice = e.code === 'conflict' ? 'That move did not go through because the table moved on.' : errText(e);
+    try {
+      const again = await NET.stateRef.get();
+      if (again.exists) adoptState(again.data(), true);
+    } catch (e2) { /* the next snapshot will catch up */ }
+    render();
+  }
+  NET.busy = false;
+}
+
+/* Anyone at the table can skip a seat that ran out of time or left. A lock document keeps two players from both doing it. */
+function onlineTick(g) {
+  if (NET.busy || !NET.fresh || g.me < 0) return;
+  const age = Date.now() - g._t0;
+  const mine = g.turn === g.me;
+  const seat = NET.seatMap[g.players[g.turn]];
+  const gone = !!(seat && seat.left);
+  if (age > g.limit + (mine ? 0 : GRACE_MS) || (gone && !mine && age > 1500)) takeover(g);
+}
+
+async function takeover(g) {
+  if (NET.busy) return;
+  NET.busy = true;
+  try {
+    const lock = await NET.db.doc('tables/' + NET.tid + '/state/lock').acquire({ holder: NET.uid, ttlMs: 3000 });
+    if (!lock.acquired) return;
+    const cur = await NET.stateRef.get();
+    if (!cur.exists) return;
+    const d = cur.data();
+    if (d.over || d.rev !== g.rev) return;
+    const h = persist(d);
+    h.mode = 'online'; h.me = g.me;
+    const who = h.turn;
+    const seat = NET.seatMap[h.players[who]];
+    const away = !!(seat && seat.left);
+    const hit = applyPass(h, who, h.hard && !away, away ? 'Left the game' : 'Out of time');
+    advance(h);
+    h.rev += 1;
+    await NET.stateRef.set(persist(h));
+    if (who === g.me) NET.gnotice = hit ? 'Time ran out. You had a card that fit, so that costs 1 point.' : 'Time ran out. Go ahead was called for you.';
+  } catch (e) { /* another player got there first */ }
+  finally { NET.busy = false; }
+}
+
+/* ================= events ================= */
+app.addEventListener('click', e => {
+  const el = e.target.closest('[data-action]');
+  if (!el || el.disabled) return;
+  const d = el.dataset;
+  switch (d.action) {
+    case 'tab': tab = d.tab; render(); break;
+    case 'deal': startLocal(); break;
+    case 'setup': G = null; render(); break;
+    case 'play': doPlay(+d.s, +d.r); break;
+    case 'pass': doPass(); break;
+    case 'hint': showHint(); break;
+    case 'acct-create': acctCreate(); break;
+    case 'tbl-create': act(createTable); break;
+    case 'tbl-join': act(() => joinTable(d.tid)); break;
+    case 'tbl-leave': act(leaveTable); break;
+    case 'tbl-start': act(startOnline); break;
+    case 'inv-send': act(() => sendInvite(d.uid)); break;
+    case 'inv-accept': act(() => acceptInvite(d.iid, d.tid)); break;
+    case 'inv-decline': act(() => declineInvite(d.iid)); break;
+    case 'copy-link': copyLink(); break;
+  }
+});
+
+app.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target && e.target.id === 'acct-name') { e.preventDefault(); acctCreate(); }
+});
+
+app.addEventListener('change', e => {
+  const t = e.target, n = t.name;
+  if (n === 'players') cfg.players = +t.value;
+  else if (n === 'start') cfg.start = t.value;
+  else if (n === 'level') { cfg.level = t.value; const li = document.getElementById('level-info'); if (li) li.textContent = levelInfo(t.value); }
+  else if (n === 'timer') cfg.timer = t.checked;
+  else if (n === 'assist') cfg.assist = t.checked;
+  else if (n === 'hints') cfg.hints = t.checked;
+  else if (n === 't-max') NET.form.max = +t.value;
+  else if (n === 't-start') NET.form.start = t.value;
+  else if (n === 't-timer') NET.form.timer = t.checked;
+  else if (n === 't-open') NET.form.open = t.checked;
+  const info = document.getElementById('deal-info');
+  if (info) info.textContent = dealInfo(cfg.players, cfg.start);
+  if (n === 'assist' || n === 'hints') {
+    for (const g of [G, NET.OG]) if (g) { g.assist = cfg.assist; g.hints = cfg.hints; if (!cfg.hints) g.hint = null; }
+    render();
+  }
+});
+
+window.addEventListener('hashchange', () => {
+  const t = readHash();
+  if (!t) return;
+  NET.pendingJoin = t;
+  tab = 'online';
+  if (NET.profile && !NET.tid) afterProfile();
+  render();
+});
+
+if (readHash()) { NET.pendingJoin = readHash(); tab = 'online'; }
+render();
+netInit();
+</script>
+
+</body>
+</html>

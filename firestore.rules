@@ -1,0 +1,54 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function seated(tid) {
+      return exists(/databases/$(database)/documents/tables/$(tid)/seats/$(request.auth.uid));
+    }
+    function isHost(tid) {
+      return get(/databases/$(database)/documents/tables/$(tid)).data.host == request.auth.uid;
+    }
+
+    // Each player writes only their own profile.
+    match /players/{uid} {
+      allow read: if signedIn();
+      allow write: if signedIn() && request.auth.uid == uid;
+    }
+
+    // Player names: first claim wins, nobody can take a name that has an owner.
+    match /names/{key} {
+      allow read: if signedIn();
+      allow create: if signedIn();
+      allow update: if signedIn() && (!('owner' in resource.data) || resource.data.owner == request.auth.uid);
+    }
+
+    match /tables/{tid} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.host == request.auth.uid;
+      // The host manages the table. Any seated player may mark it finished.
+      allow update: if signedIn() && (
+        resource.data.host == request.auth.uid ||
+        (seated(tid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+          && request.resource.data.status == 'done'));
+
+      match /seats/{uid} {
+        allow read: if signedIn();
+        allow write: if signedIn() && request.auth.uid == uid;
+      }
+
+      // The game state, written by the players at the table.
+      match /state/{doc} {
+        allow read: if signedIn();
+        allow write: if signedIn() && (seated(tid) || isHost(tid));
+      }
+    }
+
+    match /invites/{iid} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.from == request.auth.uid;
+      allow update: if signedIn() && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid);
+    }
+  }
+}
