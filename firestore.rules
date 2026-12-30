@@ -21,6 +21,8 @@ service cloud.firestore {
       allow read: if signedIn();
       allow create: if signedIn();
       allow update: if signedIn() && (!('owner' in resource.data) || resource.data.owner == request.auth.uid);
+      // A player who deletes their account gives the name back.
+      allow delete: if signedIn() && resource.data.owner == request.auth.uid;
     }
 
     match /tables/{tid} {

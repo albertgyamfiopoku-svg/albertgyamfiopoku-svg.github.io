@@ -125,7 +125,11 @@
     id: function () { return signIn().catch(function () { return null; }); },
     can: function () { return Promise.resolve(true); },
     isOwner: function () { return Promise.resolve(false); },
-    canEdit: function () { return Promise.resolve(false); }
+    canEdit: function () { return Promise.resolve(false); },
+    deleteAccount: function () {
+      var u = auth.currentUser;
+      return u && u.delete ? u.delete() : Promise.resolve();
+    }
   };
 
   window.claude = {

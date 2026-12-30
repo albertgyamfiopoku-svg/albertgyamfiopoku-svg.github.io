@@ -198,17 +198,18 @@ body { margin: 0; padding-top: max(20px, env(safe-area-inset-top, 0px)); padding
   </header>
   <main id="app"></main>
   <details>
-    <summary>How it works</summary>
+    <summary>How to play and full rules</summary>
     <ul>
-      <li>The 7s are the key cards. Each suit grows outward from its 7, one card at a time. After the 7♦ you can play the 8♦ or the 6♦, then the 9♦ or the 5♦, up to the king and down to the ace.</li>
-      <li>On your turn, play one card that fits at either end of a suit. If none fits, call go ahead and the next player continues.</li>
-      <li>Calling go ahead while you still hold a card that fits is a penalty. It adds 1 point to your balance.</li>
-      <li>In the 7♦ start, any other 7 opens its suit as soon as someone plays it.</li>
-      <li>The turn timer gives you 40 seconds each turn. If time runs out, go ahead is called for you, and it counts as a penalty if a card fit. You can switch the timer off.</li>
-      <li>Against computers you choose how strong they are. Beginner plays any card that fits, Professional thinks ahead a little but still slips up, and Expert tests every card on many practice games before it plays.</li>
-      <li>The training wheel gives a hint on request: the card it would play and why, or a reminder to call go ahead when nothing fits.</li>
-      <li>The first player to empty their hand wins. Everyone else is ranked by points. Each card left in hand counts its number: ace 1, jack 11, queen 12, king 13. Penalties are added on top. Fewer points ranks higher.</li>
-      <li>Online, create a player account, then call for a game or send the invite link to a friend. Your account lives in this browser, so use the same browser and phone each time. Hands are stored online where the players at your table can read them, so SKIIDO suits friends rather than tournaments.</li>
+      <li><strong>Setup.</strong> Two to four players share a 52-card deck. The 7 of diamonds starts on the table and the other 51 cards are dealt out. If you choose all four 7s, they start on the table and the other 48 cards are dealt. The first player is picked at random.</li>
+      <li><strong>Playing.</strong> The 7s are the key cards. Each suit grows outward from its 7, one card at a time. After the 7♦ you can play the 8♦ or the 6♦, then the 9♦ or the 5♦, up to the king and down to the ace. The ace is low and the king is high, and a suit does not wrap around.</li>
+      <li><strong>Go ahead.</strong> On your turn, play one card that fits at either end of a suit. If none fits, call go ahead and the next player continues. Calling go ahead while you still hold a card that fits is a penalty and adds 1 point.</li>
+      <li><strong>Other 7s.</strong> In the 7♦ start, any other 7 opens its suit as soon as someone plays it.</li>
+      <li><strong>Turn timer.</strong> The timer gives you 40 seconds each turn. If time runs out, go ahead is called for you, and it counts as a penalty if a card fit. You can switch the timer off. With the timer off, a player who takes more than 3 minutes is skipped, with no penalty.</li>
+      <li><strong>Leaving.</strong> If you leave a game online, the others can finish it. Go ahead is called for you each turn when the turn time runs out, with no penalty.</li>
+      <li><strong>Winning.</strong> The first player to empty their hand wins. Everyone else is ranked by points. Each card left in hand counts its number: ace 1, jack 11, queen 12, king 13. Penalties are added on top. Fewer points ranks higher. If points tie, the player with fewer cards left ranks higher, then the player who sat earlier at the table.</li>
+      <li><strong>Computers.</strong> Against computers you choose how strong they are. Beginner plays any card that fits, Professional thinks ahead a little but still slips up, and Expert tests every card on many practice games before it plays. Computers never take penalties.</li>
+      <li><strong>Training wheel.</strong> The hint gives the card it would play and why, or a reminder to call go ahead when nothing fits.</li>
+      <li><strong>Online.</strong> Create a player name, then search for players who are online and invite them, call for a game, or send the invite link to a friend. Your account lives in this browser, so use the same browser and phone each time. Hands are stored online where the players at your table can read them, so SKIIDO suits friends rather than tournaments.</li>
     </ul>
   </details>
 </div>
@@ -488,7 +489,7 @@ const NET = {
   notice: '', gnotice: '', hintsUsed: 0, statsDone: null, fresh: false,
   busy: false, working: false, resumed: false, countBusy: false, pendingJoin: null,
   form: { max: 4, start: 'one', timer: true, open: true },
-  search: '', beat0: false
+  search: '', beat0: false, delAsk: false
 };
 
 /* ================= rendering ================= */
@@ -814,6 +815,11 @@ function renderLobby() {
       <div class="sub num">${esc(t.count || 1)}/${esc(t.max)} players · ${startLabel(t.start)} · ${t.timer ? 'Timer on' : 'No timer'}</div></div>
       <button class="btn small primary" data-action="tbl-join" data-tid="${esc(t.id)}"${full ? ' disabled' : ''}>${full ? 'Full' : 'Join'}</button></div>`;
   }).join('') + '</div>' : '<p class="empty">No open games right now. Call for one above.</p>');
+  h += panel('Your account', NET.delAsk
+    ? `<p class="empty">This removes your player name, your record and your invitations. You will need a new name to play online again. This cannot be undone.</p>
+       <div class="actions" style="margin-top:0"><button class="btn primary" data-action="acct-del-do" id="acct-del-do"${NET.working ? ' disabled' : ''}>Yes, delete my account</button><button class="btn" data-action="acct-del-cancel" id="acct-del-cancel">Keep my account</button></div>`
+    : `<p class="empty">Playing as <strong class="pname">${esc(NET.profile.name)}</strong>. <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms and community rules</a></p>
+       <div><button class="btn small" data-action="acct-del-ask" id="acct-del-ask">Delete my account</button></div>`);
   return `<div class="stack">${h}</div>`;
 }
 
@@ -1221,6 +1227,19 @@ async function finalizeStats(g) {
   } catch (e) { /* the record can be fixed next game */ }
 }
 
+async function deleteAccount() {
+  const p = NET.profile;
+  if (!p || NET.tid) return;
+  const key = p.nameKey || String(p.name).toLowerCase();
+  await NET.db.doc('players/' + NET.uid).delete();
+  try { await NET.db.doc('names/' + key).delete(); } catch (e) { /* the name stays reserved until the owner asks */ }
+  try { if (NET.user && NET.user.deleteAccount) await NET.user.deleteAccount(); } catch (e) { /* the sign-in record is removed next visit */ }
+  NET.delAsk = false;
+  NET.profile = null;
+  NET.notice = 'Your account was deleted.';
+  try { if (typeof location.reload === 'function') setTimeout(() => location.reload(), 600); } catch (e) { /* not in a browser */ }
+}
+
 async function createTable(opts) {
   const f = NET.form;
   const open = opts && opts.open !== undefined ? opts.open : !!f.open;
@@ -1395,6 +1414,9 @@ app.addEventListener('click', e => {
     case 'tbl-start': act(startOnline); break;
     case 'inv-send': act(() => sendInvite(d.uid)); break;
     case 'inv-lobby': act(() => inviteFromLobby(d.uid)); break;
+    case 'acct-del-ask': NET.delAsk = true; render(); break;
+    case 'acct-del-cancel': NET.delAsk = false; render(); break;
+    case 'acct-del-do': act(deleteAccount); break;
     case 'inv-accept': act(() => acceptInvite(d.iid, d.tid)); break;
     case 'inv-decline': act(() => declineInvite(d.iid)); break;
     case 'copy-link': copyLink(); break;
